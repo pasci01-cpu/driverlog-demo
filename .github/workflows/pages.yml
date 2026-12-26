@@ -33,15 +33,17 @@ jobs:
       - name: Lock build into pure anonymous Demo Mode
         run: |
           python3 - <<"PY"
+          import re
           from pathlib import Path
 
           dist = Path("dist")
 
           idx = dist / "index.html"
           html = idx.read_text(encoding="utf-8")
-          marker = "<script src=\"./data.js\"></script>"
+          m = re.search(r'<script src="\./data\.js(?:\?[^"]*)?"></script>', html)
+          assert m, "data.js script tag not found"
+          marker = m.group(0)
           inject = "<script>window.DRIVERSLOG_FORCE_DEMO = true;</script>\n  " + marker
-          assert marker in html, "data.js script tag not found"
           html = html.replace(marker, inject, 1)
           html = html.replace("pasci01-cpu/fahrtenbuch-data", "demo/fahrtenbuch-data")
           html = html.replace("https://pasci01-cpu.github.io/zaptec-laden/data.enc.json", "")
