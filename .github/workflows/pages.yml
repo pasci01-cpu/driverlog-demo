@@ -1,0 +1,71 @@
+name: Build & Deploy DriversLog Demo
+
+on:
+  schedule:
+    - cron: "0 5 * * *"   # täglich automatisch mit pasci01-cpu/driverlog synchronisieren
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest DriversLog main app
+        uses: actions/checkout@v4
+        with:
+          repository: pasci01-cpu/driverlog
+          ref: main
+          path: dist
+
+      - name: Lock build into pure anonymous Demo Mode
+        run: |
+          python3 - <<"PY"
+          from pathlib import Path
+
+          dist = Path("dist")
+
+          idx = dist / "index.html"
+          html = idx.read_text(encoding="utf-8")
+          marker = "<script src=\"./data.js\"></script>"
+          inject = "<script>window.DRIVERSLOG_FORCE_DEMO = true;</script>\n  " + marker
+          assert marker in html, "data.js script tag not found"
+          html = html.replace(marker, inject, 1)
+          html = html.replace("pasci01-cpu/fahrtenbuch-data", "demo/fahrtenbuch-data")
+          html = html.replace("https://pasci01-cpu.github.io/zaptec-laden/data.enc.json", "")
+          idx.write_text(html, encoding="utf-8")
+
+          dj = dist / "data.js"
+          js = dj.read_text(encoding="utf-8")
+          js = js.replace("pasci01-cpu/fahrtenbuch-data", "demo/fahrtenbuch-data")
+          js = js.replace("https://pasci01-cpu.github.io/zaptec-laden/data.enc.json", "")
+          dj.write_text(js, encoding="utf-8")
+
+          sw = dist / "sw.js"
+          sw_js = sw.read_text(encoding="utf-8").replace("driverslog-v", "driverslog-demo-v")
+          sw.write_text(sw_js, encoding="utf-8")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
