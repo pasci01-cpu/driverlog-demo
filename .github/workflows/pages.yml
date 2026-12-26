@@ -45,6 +45,9 @@ jobs:
           marker = m.group(0)
           inject = "<script>window.DRIVERSLOG_FORCE_DEMO = true;</script>\n  " + marker
           html = html.replace(marker, inject, 1)
+          goat = '  <script data-goatcounter="https://pasci.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>\n</body>'
+          assert "</body>" in html, "</body> tag not found"
+          html = html.replace("</body>", goat, 1)
           html = html.replace("pasci01-cpu/fahrtenbuch-data", "demo/fahrtenbuch-data")
           html = html.replace("https://pasci01-cpu.github.io/zaptec-laden/data.enc.json", "")
           idx.write_text(html, encoding="utf-8")
